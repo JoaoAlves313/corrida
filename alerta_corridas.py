@@ -26,19 +26,25 @@ def normaliza(texto):
 def buscar_eventos():
     html = requests.get(URL, timeout=30).text
     soup = BeautifulSoup(html, "html.parser")
+
+    def links_do(no):
+        return {
+            a["href"] for a in no.find_all("a", href=True) if "/evento/" in a["href"]
+        }
+
     eventos = {}
     for a in soup.find_all("a", href=True):
-        if "/evento/" not in a["href"]:
+        href = a["href"]
+        if "/evento/" not in href:
             continue
-        # sobe alguns níveis para pegar o texto do "cartão" do evento
+        # sobe até o maior bloco que ainda contém só este evento (o "cartão")
         bloco = a
-        for _ in range(3):
-            if bloco.parent:
-                bloco = bloco.parent
+        while bloco.parent and len(links_do(bloco.parent)) == 1:
+            bloco = bloco.parent
         texto = normaliza(bloco.get_text(" ", strip=True))
         if any(cidade in texto for cidade in CIDADES):
-            titulo = a.get_text(" ", strip=True) or a["href"]
-            eventos[a["href"]] = titulo
+            titulos = [x.get_text(" ", strip=True) for x in bloco.find_all("a", href=href)]
+            eventos[href] = max(titulos, key=len, default="") or href
     return eventos
 
 
